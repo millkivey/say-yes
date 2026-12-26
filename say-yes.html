@@ -1,0 +1,461 @@
+<!doctype html>
+<!--
+  Кнопка «Нет», которую нельзя нажать. Открытый код, MIT: https://github.com/millkivey/say-yes
+
+  Всё в одном файле, без библиотек. Что можно менять, лежит в самом начале скрипта, под строкой <script>.
+  Откройте файл в браузере, впишите имя и вопрос и отправьте ссылку. Ссылки откроются на https://chatzy.io/vam
+  Хотите свой адрес? Положите файл на любой хостинг, и ссылки сами станут вести на него.
+-->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Вопрос, на который не скажут «Нет»</title>
+<meta name="theme-color" content="#fff">
+<!-- Описание и og:image сюда не добавляйте. Telegram сделает из них карточку под ссылкой, а она открывает адрес без решётки, и вопрос потеряется. -->
+<style>
+  :root { --ink: #1d1d1f; --soft: #6e6e73; --blue: #007aff; --card: #f2f2f5; color-scheme: light; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: #fff; }
+  body { font: 400 17px/24px -apple-system, BlinkMacSystemFont, Inter, "Segoe UI", Roboto, sans-serif; letter-spacing: -.01em; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  button, textarea { font: inherit; letter-spacing: inherit; color: inherit; border: 0; background: none; border-radius: 0; }
+  textarea { display: block; width: 100%; resize: none; overflow: hidden; outline: 0; text-align: center; caret-color: var(--blue); }
+  textarea::placeholder { color: currentColor; opacity: .42; }
+  a { color: inherit; }
+  [hidden] { display: none !important; }
+
+  /* кнопки: под пальцем растут, а не сжимаются */
+  .btn { position: relative; height: 56px; min-width: 148px; padding: 0 24px; border-radius: 28px; font-weight: 600; font-size: 20px; line-height: 56px; text-align: center; white-space: nowrap; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; transition: transform .5s cubic-bezier(.3, 1.8, .5, 1); }
+  .btn:active { transform: scale(var(--grow, 1.1)); transition: transform .12s ease-out; }
+  .yes { background: var(--blue); color: #fff; }
+  .no { padding: 0; will-change: transform; transition: none; z-index: 2; }
+  .no:active { transform: none; }
+  .no span { position: absolute; inset: 0; border-radius: inherit; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .55s cubic-bezier(.3, 1.5, .5, 1), opacity 0s .06s; }
+  .no span:first-child { background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 6px 18px rgba(0, 0, 0, .09); transform: perspective(500px) rotateX(0deg); }
+  .no span:last-child { transform: perspective(500px) rotateX(-180deg); opacity: 0; }
+  .no.turned span:first-child { transform: perspective(500px) rotateX(180deg); opacity: 0; }
+  .no.turned span:last-child { transform: perspective(500px) rotateX(0deg); opacity: 1; }
+  .no.afraid { animation: afraid .1s linear infinite; }
+  @keyframes afraid { 25% { translate: 2px 0; } 75% { translate: -2px 0; } }
+
+  /* вопрос */
+  .ask { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .ask .who { font-weight: 500; color: var(--soft); }
+  .ask .q { font-weight: 700; letter-spacing: -.03em; text-wrap: balance; overflow-wrap: anywhere; }
+  .pair { display: flex; gap: 12px; }
+
+  /* что видит друг */
+  #friend { min-height: 100vh; min-height: 100dvh; justify-content: center; padding: 24px 24px 15vh; touch-action: none; overflow: hidden; }
+  #friend .q { margin: 8px 0 32px; max-width: 15em; font-size: min(40px, 10.2vw); line-height: 1.12; }
+  #friend .q.long { font-size: min(32px, 8.2vw); }
+  #friend > * { animation: rise .6s cubic-bezier(.2, .8, .2, 1) backwards; }
+  #friend .q { animation-delay: .06s; } #friend .pair { animation-delay: .14s; }
+  .own { position: absolute; left: 0; right: 0; bottom: max(20px, env(safe-area-inset-bottom)); font-size: 15px; text-align: center; color: var(--soft); text-decoration: none; padding: 12px; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.97); filter: blur(8px); } }
+
+  /* то, что открывается после «Да» */
+  #night { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 24px 12vh; text-align: center; color: #fff; overflow: hidden; }
+  #night canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+  #night .title { position: relative; max-width: 12em; font-weight: 700; font-size: min(44px, 11.6vw); line-height: 1.08; letter-spacing: -.035em; text-wrap: balance; overflow-wrap: anywhere; }
+  #night .text { position: relative; max-width: 22em; margin: 12px 0 48px; font-weight: 500; font-size: 20px; line-height: 1.35; opacity: .82; text-wrap: balance; overflow-wrap: anywhere; }
+  #night .title.long { font-size: min(32px, 8.4vw); max-width: 14em; } #night .text.long { font-size: 17px; }
+  #night .w { display: inline-block; max-width: 100%; animation: rise .6s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(.32s + var(--i) * .05s); }
+  #night .btn { z-index: 1; padding: 0; min-width: 0; transition: none; }
+  #night .btn span { position: absolute; inset: 0; }
+  #night .own { color: inherit; opacity: .6; }
+
+  /* где пишут вопрос */
+  #maker { max-width: 1120px; margin: 0 auto; padding: 16px 16px 120px; }
+  #maker h1 { font-weight: 700; font-size: 32px; line-height: 36px; letter-spacing: -.03em; text-wrap: balance; }
+  #maker h1 + p { margin-top: 8px; color: var(--soft); max-width: 26em; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 24px 0 32px; }
+  .tile { position: relative; height: 96px; border-radius: 20px; overflow: hidden; font-weight: 600; font-size: min(15px, 3.7vw); line-height: 1.2; text-align: left; cursor: pointer; }
+  .tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .07); }
+  .tile canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tile span { position: absolute; left: 10%; right: 0; bottom: 10px; }
+  .tile[aria-checked=true] { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .hint { margin: 0 0 8px; color: var(--soft); }
+  .card { border-radius: 32px; background: var(--card); overflow: hidden; }
+  .card.ask { min-height: 316px; padding: 24px 16px 96px; margin-bottom: 24px; }
+  .card.ask .q { margin: 4px 0 24px; font-size: 32px; line-height: 36px; }
+  .card.after { position: relative; min-height: 216px; padding: 0 20px; display: flex; flex-direction: column; justify-content: center; color: #fff; }
+  .card.after canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .card.after textarea { position: relative; }
+  .card.after .title { font-weight: 700; font-size: 32px; line-height: 36px; letter-spacing: -.03em; caret-color: #fff; }
+  .card.after .text { margin-top: 6px; font-weight: 500; caret-color: #fff; }
+  .foot { margin-top: 24px; font-size: 15px; line-height: 20px; color: var(--soft); }
+  .send { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -12px 24px #fff; }
+  .link { flex: 1; min-width: 0; height: 50px; text-align: left; white-space: nowrap; overflow: hidden; color: var(--soft); cursor: pointer; -webkit-mask: linear-gradient(90deg, #000 78%, transparent); mask: linear-gradient(90deg, #000 78%, transparent); }
+  .link b { font-weight: 500; color: var(--ink); }
+  .send .btn { height: 50px; line-height: 50px; min-width: 132px; font-size: 17px; border-radius: 25px; }
+
+  @media (min-width: 700px) {
+    #friend .who { font-size: 24px; line-height: 32px; } #friend .q { font-size: 64px; margin-bottom: 40px; } #friend .q.long { font-size: 48px; }
+    #friend .btn, #night .btn { height: 72px; line-height: 72px; min-width: 200px; border-radius: 36px; font-size: 24px; }
+    #night .title { font-size: 72px; } #night .title.long { font-size: 48px; } #night .text, #night .text.long { font-size: 24px; margin: 16px 0 56px; }
+  }
+  @media (min-width: 960px) {
+    #maker { display: grid; grid-template-columns: 5fr 6fr; column-gap: 72px; align-items: center; min-height: 100vh; padding: 32px 40px; }
+    #maker h1 { font-size: 44px; line-height: 48px; } #maker h1 + p { margin-top: 16px; }
+    .tiles { gap: 12px; } .tile { height: 112px; }
+    .send { position: static; padding: 0; box-shadow: none; }
+    .foot { margin-top: 32px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, #night .w { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<!-- Это видит тот, кто открыл вашу ссылку -->
+<main id="friend" class="ask" hidden>
+  <p class="who"></p>
+  <h1 class="q"></h1>
+  <div class="pair"><button class="btn yes">Да</button><button class="btn no" aria-label="Нет"><span>Нет</span><span class="yes">Да</span></button></div>
+  <a class="own">Сделать такой же вопрос</a>
+</main>
+
+<!-- Это появляется после «Да» -->
+<section id="night" hidden aria-live="polite">
+  <canvas></canvas>
+  <h2 class="title"></h2>
+  <p class="text"></p>
+  <button class="btn yes"><span>Да</span><span></span></button>
+  <a class="own">Сделать такой же вопрос</a>
+  <canvas></canvas>
+</section>
+
+<!-- Здесь пишут вопрос -->
+<main id="maker" hidden>
+  <div>
+    <h1>Вопрос, на который не скажут «Нет»</h1>
+    <p>Впишите своё и отправьте ссылку. Кнопка&nbsp;«Нет» убежит от пальца сама.</p>
+    <div class="tiles" role="radiogroup" aria-label="Повод"></div>
+    <div class="send"><button class="link" aria-label="Скопировать ссылку"><b></b><span></span></button><button class="btn yes"></button></div>
+  </div>
+  <div>
+    <p class="hint">Нажмите на текст и напишите своё</p>
+    <div class="card ask">
+      <textarea class="who" rows="1" maxlength="30" placeholder="Ваше имя" aria-label="Ваше имя" enterkeyhint="done" autocomplete="off"></textarea>
+      <textarea class="q" rows="1" maxlength="80" placeholder="Ваш вопрос" aria-label="Вопрос" enterkeyhint="done"></textarea>
+      <div class="pair"><button class="btn yes">Да</button><button class="btn no" aria-label="Нет"><span>Нет</span><span class="yes">Да</span></button></div>
+    </div>
+    <p class="hint">А это появится после «Да»</p>
+    <div class="card after"><canvas></canvas>
+      <textarea class="title" rows="1" maxlength="50" placeholder="Главное" aria-label="Что появится после «Да»" enterkeyhint="done"></textarea>
+      <textarea class="text" rows="1" maxlength="160" placeholder="И пара слов" aria-label="Пара слов под ним" enterkeyhint="done"></textarea>
+    </div>
+    <p class="foot">Ваш текст лежит в самой ссылке, на сервер он не уходит.</p>
+  </div>
+</main>
+
+<script>
+/* ======== 1. Что можно менять ======== */
+
+const FEAR = 60;    // с какого расстояния «Нет» пугается, в точках. Поставьте 200 и попробуйте поймать
+const TRIES = 5;    // сколько раз она убежит, прежде чем сдастся и станет «Да»
+
+// Готовые вопросы. Свои дописывайте в конец списка: старые ссылки помнят номер строки
+const READY = [
+  { name: 'Новый год', sky: 'snow', text: ['Встретим Новый год вместе?', 'Договорились', '31 декабря, с тебя мандарины'] },
+  { name: 'Открытка', sky: 'salute', text: ['Можно тебя поздравить?', 'С Новым годом!', 'Пусть в новом году всё выйдет с первого раза'] },
+  { name: 'В кино', sky: 'hearts', text: ['Пойдёшь со мной в кино?', 'Беру билеты', 'В субботу в семь, попкорн пополам'] },
+  { name: 'День рождения', sky: 'confetti', text: ['Придёшь ко мне на день рождения?', 'Жду тебя', 'В субботу в шесть, торт уже заказан'] },
+];
+
+/* ======== 2. Кнопка «Нет», которую нельзя нажать ======== */
+
+function runaway(stage, yes, no, done) {
+  let x = 0, y = 0, vx = 0, vy = 0, toX = 0, toY = 0;           // где кнопка, как быстро летит и куда
+  let left = TRIES, ran = -1e9, before = 0;
+  const hit = (el, a, b) => a < el.offsetLeft + el.offsetWidth + 8 && a + no.offsetWidth > el.offsetLeft - 8 && b < el.offsetTop + el.offsetHeight + 8 && b + no.offsetHeight > el.offsetTop - 8;
+
+  function run(px, py) {                                         // px, py: где сейчас палец
+    const w = no.offsetWidth, h = no.offsetHeight; let best = -1e9;
+    for (let i = 0; i < 12; i++) {                               // примеряем двенадцать случайных мест
+      const a = 16 + Math.random() * (stage.clientWidth - w - 32), b = 16 + Math.random() * (stage.clientHeight - h - 32);
+      if (hit(yes, a, b)) continue;                              // «Да» закрывать нельзя
+      const far = Math.hypot(a + w / 2 - px, b + h / 2 - py) - (hit(stage.querySelector('.q'), a, b) ? 200 : 0);      // и вопрос лучше не закрывать
+      if (far < best) continue;                                  // нужно самое далёкое от пальца
+      best = far; toX = a; toY = b;
+    }
+    toX -= no.offsetLeft; toY -= no.offsetTop;                   // считаем от того места, где она стояла
+    left--; ran = before = performance.now(); requestAnimationFrame(move);
+    if (left === 0) {                                            // сдаётся: дрожит и переворачивается в «Да»
+      no.classList.add('afraid');
+      setTimeout(() => { no.classList.remove('afraid'); no.classList.add('turned'); no.setAttribute('aria-label', 'Да'); }, 900);
+    }
+  }
+
+  function move(now) {
+    const dt = Math.min(.03, (now - before) / 1000) / 8; before = now;
+    for (let i = 0; i < 8; i++) {                                // пружина: тянет на место, притормаживает и чуть проскакивает мимо
+      vx += (toX - x) * 260 * dt; vx -= vx * 24 * dt; x += vx * dt;
+      vy += (toY - y) * 260 * dt; vy -= vy * 24 * dt; y += vy * dt;
+    }
+    const long = 1 + Math.min(.3, Math.hypot(vx, vy) / 5000), way = Math.atan2(vy, vx);   // на ходу вытягивается туда, куда летит
+    no.style.transform = `translate(${x}px, ${y}px) rotate(${way}rad) scale(${long}, ${1 / long}) rotate(${-way}rad)`;
+    if (Math.hypot(vx, vy) > 2 || Math.hypot(toX - x, toY - y) > .3) requestAnimationFrame(move);
+  }
+
+  function look(e) {                                             // палец рядом? бежим, не дожидаясь нажатия
+    if (left <= 0) return;
+    const s = stage.getBoundingClientRect(), px = e.clientX - s.left, py = e.clientY - s.top, a = no.offsetLeft + x, b = no.offsetTop + y;
+    const near = Math.hypot(Math.max(a - px, 0, px - a - no.offsetWidth), Math.max(b - py, 0, py - b - no.offsetHeight));
+    if (e.type === 'pointerdown' ? near < 16 : near < FEAR && performance.now() - ran > 350) run(px, py);
+  }
+  stage.addEventListener('pointerdown', look);
+  stage.addEventListener('pointermove', look);
+  no.addEventListener('click', (e) => { if (no.classList.contains('turned')) done(no); else if (!e.detail) run(-999, -999); });   // с клавиатуры «Нет» тоже не нажать
+  yes.addEventListener('click', () => done(yes));
+  return () => { x = y = vx = vy = toX = toY = 0; left = TRIES; no.style.transform = ''; no.classList.remove('turned', 'afraid'); no.setAttribute('aria-label', 'Нет'); };
+}
+
+/* ======== 3. Ссылка: весь текст лежит в ней самой, после решётки. Базы данных нет ======== */
+
+const LETTERS = '\n абвгдеёжзийклмнопрстуфхцчшщъыьэюяАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯabcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?:;()«»"-–—…';
+const SAFE = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';   // эти знаки не ломаются ни в одном чате
+const ALL = BigInt(LETTERS.length + 1), ANY = 0x110000n;
+
+function pack(text) {                                            // буквы складываем в одно большое число, а число пишем короткими знаками
+  let n = 0n, code = '';
+  for (const c of [...text].reverse()) {
+    const i = LETTERS.indexOf(c);
+    if (i < 0) n = n * ANY + BigInt(c.codePointAt(0));           // смайлик или буква другого языка: кладём её номер
+    n = n * ALL + BigInt(i + 1);
+  }
+  for (; n > 0n; n /= 62n) code = SAFE[Number(n % 62n)] + code;
+  return code;
+}
+
+function unpack(code) {
+  let n = 0n, text = '';
+  for (const c of code) n = n * 62n + BigInt(Math.max(0, SAFE.indexOf(c)));
+  for (; n > 0n;) {
+    const i = Number(n % ALL); n /= ALL;
+    if (i) text += LETTERS[i - 1]; else { text += String.fromCodePoint(Number(n % ANY)); n /= ANY; }
+  }
+  return text;
+}
+
+// То, что вы не меняли, в ссылку не кладём, поэтому она короткая
+const toCode = ({ kind, who, text }) => pack([kind, who, ...text.map((s, i) => s === READY[kind].text[i] ? '' : s || ' ')].join('\n'));
+function fromCode(code) {
+  const [kind, who, ...text] = unpack(code).split('\n'), was = READY[kind]?.text;
+  return was && text.length === 3 ? { kind: +kind, who, text: text.map((s, i) => s ? s.trim() : was[i]) } : null;
+}
+
+/* ======== 4. Небо: каждая снежинка, искра и бумажка это формула от времени ======== */
+
+const mix = (a, b, p) => a + (b - a) * p, part01 = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+const rnd = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };      // случайное число, но для одного n всегда одно и то же
+const spring = (t, w, z) => { if (t <= 0) return 0; const d = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * t) * (Math.cos(d * t) + z * w / d * Math.sin(d * t)); };
+const wrap = (v, m) => ((v % m) + m) % m;                       // ушло за край, вернулось с другого
+const paint = (size, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d')); return c; };
+
+let calm = null;                                                 // где текст: над ним всё летящее бледнеет, чтобы буквы читались
+const quiet = (x, y) => calm ? .2 + .8 * Math.min(1, Math.hypot(Math.max(calm.left - x, 0, x - calm.right), Math.max(calm.top - y, 0, y - calm.bottom)) / 26) : 1;
+const hand = { x: 0, y: 0, on: 0, down: 0, taps: [] };           // где палец: снежинки его обходят
+const around = (x, y) => { const a = x - hand.x, b = y - hand.y, d = Math.hypot(a, b) || 1, p = hand.on * Math.max(0, 1 - d / 130) ** 2 * 70 / d; return [x + a * p, y + b * p]; };
+
+const flake = paint(64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.38, '#fff'); g.addColorStop(1, '#fff0'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+const heart = (c) => { c.beginPath(); c.moveTo(0, 58); c.bezierCurveTo(-30, 34, -66, 8, -66, -24); c.bezierCurveTo(-66, -46, -50, -60, -32, -60); c.bezierCurveTo(-18, -60, -6, -52, 0, -40); c.bezierCurveTo(6, -52, 18, -60, 32, -60); c.bezierCurveTo(50, -60, 66, -46, 66, -24); c.bezierCurveTo(66, 8, 30, 34, 0, 58); };
+const hearts = [['#ffa9b8', '#ff3d63'], ['#ffe0e4', '#ff7a93'], ['#ff8a9c', '#d81f4c']].map(([light, deep]) => paint(160, (c) => {
+  c.translate(80, 84); heart(c); const g = c.createRadialGradient(-28, -36, 2, -6, -6, 92); g.addColorStop(0, light); g.addColorStop(1, deep); c.fillStyle = g; c.fill();
+}));
+const blurred = paint(240, (c) => { c.shadowColor = '#ff6f8c'; c.shadowBlur = 34; c.shadowOffsetX = 600; c.translate(-480, 124); heart(c); c.fill(); });      // сердечко не в фокусе: рисуем только его тень
+const PAPER = ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#0a84ff', '#af52de'];
+const SPARK = [['#ffc861', '#fff1cf'], ['#ff6f5e', '#ffd48a'], ['#7fb8ff', '#ffffff'], ['#ffffff', '#ffcf70'], ['#ff8fb0', '#ffe9c4']];
+
+const SKY = {
+  snow: { back: 'linear-gradient(#0b1738, #21407f)', edge: '#0b1738', ink: '#fff', draw(c, w, h, t, part) {
+    const n = Math.min(320, Math.max(34, w * h / 3800)), big = Math.min(1.35, Math.max(.8, w / 390));
+    for (let i = 0; i < n; i++) {
+      if (part && (i % 3 === 0) !== (part === 'near')) continue;
+      const d = rnd(i) ** 1.7, r = mix(1.6, 7.6, d) * big, y0 = wrap(rnd(i + .3) * (h + 40) + mix(56, 180, d) * t, h + 40) - 20, x0 = rnd(i + .6) * (w + 40) - 20 + mix(5, 17, rnd(i + .1)) * Math.sin(rnd(i + .2) * 6.3 + t * mix(.5, 1.3, rnd(i + .4)));
+      const [x, y] = around(x0, y0); c.globalAlpha = mix(.5, .95, d) * quiet(x, y); c.drawImage(flake, x - r, y - r, r * 2, r * 2);
+    }
+  } },
+  salute: { back: 'linear-gradient(#060918, #161d4c 70%, #3a2c66)', edge: '#060918', ink: '#fff', draw(c, w, h, t, part) {
+    if (part === 'near') return;
+    const every = .66, size = Math.min(1.7, Math.max(.4, Math.min(w, h * .8) / 390)), k0 = Math.floor(t / every), shots = part ? hand.taps.map(([a, x, y], i) => [a, x, y, i + .77, 1]) : [];
+    for (let k = k0 - 4; k <= k0 + 1; k++) shots.push([k * every + rnd(k + .5) * .3, w * mix(.12, .88, rnd(k + .1)), h * mix(.12, .36, rnd(k + .2)), k]);
+    c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+    for (const [boom, x0, y0, k, tapped] of shots) {
+      const a = t - boom, [one, two] = SPARK[Math.floor(rnd(k + .3) * 5)]; if (a < -.7 || a > 2 || (tapped && a < 0)) continue;
+      if (a < 0) {                                               // ракета летит вверх и замедляется
+        const up = (s) => mix(h + 40, y0, 1 - (s / .7) ** 2); c.strokeStyle = two;
+        for (let j = 0; j < 6; j++) { c.globalAlpha = .8 * (1 - j / 6) ** 2; c.lineWidth = (2.4 - j * .3) * size; c.beginPath(); c.moveTo(x0, up(a - j * .018)); c.lineTo(x0, up(a - j * .018 - .018)); c.stroke(); }
+        continue;
+      }
+      if (a < .5) { const R = 230 * size, g = c.createRadialGradient(x0, y0, 0, x0, y0, R); g.addColorStop(0, two); g.addColorStop(.12, one); g.addColorStop(1, 'transparent'); c.globalAlpha = .55 * (1 - a / .5) ** 2; c.fillStyle = g; c.fillRect(x0 - R, y0 - R, R * 2, R * 2); }
+      const n = 130, slow = 2.1, reach = mix(270, 380, rnd(k + .7)) * size, fade = 1 - part01(a, .7, 2) ** 1.3;
+      const at = (i, s) => {                                     // где искра номер i через s секунд после взрыва: разлетелась шаром, затормозила, падает
+        const up = 1 - 2 * (i + .5) / n, turn = i * 2.4, side = Math.sqrt(1 - up * up), v = reach * (i % 4 ? 1 : .55) * mix(.9, 1.05, rnd(k * 7 + i)) * (1 - Math.exp(-slow * s)) / slow;
+        return [x0 + side * Math.cos(turn) * v, y0 + up * v + 44 * size * s * s];
+      };
+      for (let j = 0; j < 5; j++) for (const odd of [0, 1]) {    // хвост искры: пять кусочков, каждый бледнее
+        const s0 = a - j * .045, s1 = Math.max(0, s0 - .045); if (s0 <= 0) break;
+        c.globalAlpha = fade * (1 - j / 5); c.strokeStyle = odd || a < .22 ? two : one; c.lineWidth = Math.max(.6, (2.3 - j * .34) * size * mix(.6, 1, fade)); c.beginPath();
+        for (let i = odd; i < n; i += 2) {
+          if (a > 1 && rnd(i + Math.floor(t * 18) * 3) > fade + .25) continue;                                             // под конец мерцает
+          const [x, y] = at(i, s0); if (i % 3 && quiet(x, y) < .9) continue; const [u, v] = at(i, s1); c.moveTo(u, v); c.lineTo(x, y);
+        }
+        c.stroke();
+      }
+    }
+    c.globalCompositeOperation = 'source-over';
+  } },
+  hearts: { back: 'linear-gradient(#4d1240, #b8335f 58%, #ff8a74)', edge: '#4d1240', ink: '#fff', draw(c, w, h, t, part) {
+    const n = Math.min(140, Math.max(22, w * h / 5600)), big = Math.min(1.5, Math.max(.7, w / 390));
+    if (part !== 'near') for (let i = 0; i < n / 9; i++) {       // большие и не в фокусе, далеко позади
+      const r = mix(44, 92, rnd(i + 90)) * big, y = h + r * 1.6 - wrap(rnd(i + 91.3) * (h + r * 3.2) + mix(14, 30, rnd(i + 92)) * t, h + r * 3.2), x = rnd(i + 93.6) * w + 14 * Math.sin(i + t * .5);
+      c.globalAlpha = .3 * quiet(x, y); c.drawImage(blurred, x - r, y - r, r * 2, r * 2);
+    }
+    for (let i = 0; i < n; i++) {
+      if (part && (i % 5 === 0) !== (part === 'near')) continue;
+      const d = rnd(i + .7) ** 1.6, r = mix(5, 22, d) * big, s = Math.sin(rnd(i + .2) * 6.3 + t * mix(.6, 1.2, rnd(i + .4)));
+      const [x, y] = around(rnd(i + .6) * w + mix(6, 18, d) * s, h + 40 - wrap(rnd(i + .3) * (h + 80) + mix(26, 92, d) * t, h + 80));
+      c.globalAlpha = mix(.45, 1, d) * quiet(x, y); c.save(); c.translate(x, y); c.rotate(s * .22); c.drawImage(hearts[i % 3], -r, -r, r * 2, r * 2); c.restore();
+    }
+  } },
+  confetti: { back: 'linear-gradient(#fff 20%, #ffe0e8)', edge: '#fff', ink: '#1d1d1f', draw(c, w, h, t, part, from) {
+    const big = Math.min(1.4, Math.max(.75, w / 390)), n = Math.min(150, Math.max(30, w * h / 4600));
+    const bit = (i, x0, y0) => {                                 // бумажка крутится: чем она ребром, тем уже, а изнанка темнее
+      const spin = Math.cos(rnd(i + .81) * 6.3 + t * mix(4, 10, rnd(i + .82))), l = mix(8, 13, rnd(i + .85)) * big, s = mix(5, 8, rnd(i + .86)) * big, [x, y] = around(x0, y0);
+      c.globalAlpha = quiet(x, y); c.save(); c.translate(x, y); c.rotate(rnd(i + .83) * 6.3 + t * mix(-2, 2, rnd(i + .84))); c.scale(1, Math.abs(spin) * .94 + .06);
+      c.fillStyle = PAPER[Math.floor(rnd(i + .87) * 6)]; c.fillRect(-s / 2, -l / 2, s, l); if (spin < 0) { c.fillStyle = 'rgba(0,0,0,.16)'; c.fillRect(-s / 2, -l / 2, s, l); } c.restore();
+    };
+    for (let i = 0; i < n; i++) {
+      if (part && (i % 3 === 0) !== (part === 'near')) continue;
+      const y = rnd(i + .3) * (h + 60) - (from ? h + 250 : 0) + mix(70, 150, rnd(i + .1)) * t; if (from && y < -30) continue;
+      bit(i, rnd(i + .6) * w + 16 * Math.sin(rnd(i + .2) * 6.3 + t * mix(1.2, 2.6, rnd(i + .4))), wrap(y + 30, h + 60) - 30);
+    }
+    if (from) for (let i = 0; i < 140; i++) {                    // хлопушка из самой кнопки
+      if (part && (i % 3 === 0) !== (part === 'near')) continue;
+      const a = -Math.PI / 2 + (rnd(i + 200) - .5) * 2.5, v = mix(500, 1750, rnd(i + 201.5)) * Math.min(1.5, Math.max(.9, h / 844)), k = 2.4, e = (1 - Math.exp(-k * t)) / k, fall = mix(90, 170, rnd(i + 202.2));
+      const x = from.x + Math.cos(a) * v * e + 14 * Math.sin(t * mix(2, 4, rnd(i + 203)) + i) * Math.min(1, t), y = from.y + fall * t + (Math.sin(a) * v - fall) * e; if (y < h + 20) bit(i + 500, x, y);
+    }
+  } },
+};
+
+function fresh(canvas) {                                         // холст по размеру места и по чёткости экрана
+  const w = canvas.clientWidth, h = canvas.clientHeight, k = Math.min(2, devicePixelRatio || 1);
+  if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) { canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); }
+  const c = canvas.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.globalAlpha = 1; c.clearRect(0, 0, w, h);
+  return [c, w, h];
+}
+
+function drift(c, x, y, w, h, t) {                               // снег, который ложится на кнопку: мягкая горка сверху и волна по краю
+  const u = 1 - Math.exp(-Math.max(0, t - .85) / 1.7); if (u < .02) return;
+  const half = w / 2 - h * .14, up = h * .29 * u, edge = (a) => { const d = Math.abs(a) - (w / 2 - h / 2); return y - (d > 0 ? Math.sqrt(Math.max(0, h * h / 4 - d * d)) : h / 2); };
+  const round = (a) => Math.sqrt(Math.max(0, 1 - Math.abs(a / half) ** 3.2)), m = 88 / h;
+  const top = (a) => up * round(a) * (1 + .16 * Math.sin(a * m * .021 + .9) + .06 * Math.sin(a * m * .052 + 2)), low = (a) => h * .062 * u * round(a) * (1 + .55 * Math.sin(a * m * .058 + 1.2) + .3 * Math.sin(a * m * .13));
+  for (const [color, down] of [['rgba(6,30,96,.2)', h * .04], ['#fff', 0]]) {
+    c.beginPath(); for (let i = 0; i <= 90; i++) { const a = mix(-half, half, i / 90); c.lineTo(x + a, edge(a) - top(a)); } for (let i = 90; i >= 0; i--) { const a = mix(-half, half, i / 90); c.lineTo(x + a, edge(a) + low(a) + down); }
+    c.closePath(); c.fillStyle = color; c.fill();
+  }
+}
+
+/* ======== 5. После «Да» из кнопки раскрывается небо ======== */
+
+const $ = (q, el = document) => el.querySelector(q), $$ = (q, el = document) => [...el.querySelectorAll(q)];
+const night = $('#night'), [far, near] = $$('canvas', night), last = $('.btn', night), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const words = (el, text, from, much) => { el.textContent = ''; el.classList.toggle('long', text.length > much); text.split(/\s+/).forEach((w, i) => { const s = document.createElement('span'); s.className = 'w'; s.style.setProperty('--i', from + i); s.textContent = w; el.append(s, ' '); }); };
+let showing = 0, began = 0;
+
+function open(from, note, label) {
+  const r = from.getBoundingClientRect(), sky = SKY[READY[note.kind].sky], x0 = r.left + r.width / 2, y0 = r.top + r.height / 2, turn = ++showing;
+  words($('.title', night), note.text[1], 0, 24); words($('.text', night), note.text[2], 3, 80);
+  const [yes, more] = last.children; more.textContent = label;
+  Object.assign(last.style, { width: '', transform: 'none' }); Object.assign(night.style, { background: sky.back, color: sky.ink, clipPath: 'circle(0px)' }); night.hidden = false;
+  const probe = document.createElement('i'); probe.style.cssText = 'position:absolute;visibility:hidden;font-style:normal;white-space:nowrap'; probe.textContent = label; last.append(probe);
+  const w1 = Math.max(r.width, probe.offsetWidth + 56), h1 = last.offsetHeight; probe.remove(); last.style.width = w1 + 'px';
+  const z = last.getBoundingClientRect(), x1 = z.left + z.width / 2, y1 = z.top + z.height / 2, reach = Math.hypot(Math.max(x0, innerWidth - x0), Math.max(y0, innerHeight - y0));
+  tint(sky.edge); hand.taps = []; const start = began = performance.now();
+  (function frame(now) {
+    if (turn !== showing) return;
+    const t = still ? 9 : Math.max(0, (now - start) / 1000), wide = Math.min(1, t / .8), p = spring(t - .2, 7.6, .9), w = mix(r.width, w1, p), x = mix(x0, x1, p), y = mix(y0, y1, p);
+    night.style.clipPath = wide < 1 ? `circle(${reach * (1 - (1 - wide) ** 2.6)}px at ${x0}px ${y0}px)` : 'none';       // круг раскрывается из нажатой кнопки
+    last.style.width = w + 'px'; last.style.transform = `translate(${x - x1}px, ${y - y1}px)`;                            // а сама кнопка едет под текст
+    yes.style.opacity = 1 - part01(t, .2, .34); more.style.opacity = part01(t, .4, .6);
+    const a = $('.title', night).getBoundingClientRect(), b = $('.text', night).getBoundingClientRect(); calm = { left: Math.min(a.left, b.left), right: Math.max(a.right, b.right), top: a.top, bottom: b.bottom };
+    for (const [canvas, part] of [[far, 'far'], [near, 'near']]) {
+      const [c, W, H] = fresh(canvas); sky.draw(c, W, H, t, part, { x: x0, y: y0 });
+      c.globalAlpha = 1; if (part === 'near' && READY[note.kind].sky === 'snow') drift(c, x, y, w, h1, t);
+    }
+    calm = null; hand.on += (hand.down - hand.on) * .12; if (!still) requestAnimationFrame(frame);
+  })(start);
+}
+night.addEventListener('pointermove', (e) => { const near = hand.on > .1 ? .35 : 1; hand.x = mix(hand.x, e.clientX, near); hand.y = mix(hand.y, e.clientY, near); hand.down = 1; });
+night.addEventListener('pointerdown', (e) => { hand.x = e.clientX; hand.y = e.clientY; hand.down = 1; if (!e.target.closest('.btn, a')) hand.taps = [...hand.taps.slice(-5), [(performance.now() - began) / 1000, e.clientX, e.clientY]]; });   // нажали в небо, и там салют
+for (const e of ['pointerup', 'pointerleave', 'pointercancel']) night.addEventListener(e, () => { hand.down = 0; });
+function close() { showing++; night.hidden = true; tint('#fff'); }
+function tint(color) { document.documentElement.style.background = $('meta[name=theme-color]').content = color; }      // полоса браузера одного цвета с небом
+
+/* ======== 6. Отправить: на телефоне откроется список чатов, на компьютере ссылка скопируется ======== */
+
+const touch = matchMedia('(pointer: coarse)').matches;
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); } catch { const t = Object.assign(document.createElement('textarea'), { value: text }); t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+}
+async function send(text, url, button) {
+  if (touch && navigator.share) { try { await navigator.share(url ? { text, url } : { text }); } catch {} return; }
+  if (touch) { location.href = `https://t.me/share/url?url=${encodeURIComponent(url || text)}${url ? '&text=' + encodeURIComponent(text) : ''}`; return; }
+  await copy([text, url].filter(Boolean).join(' ')); said(button, 'Скопировано');
+}
+function said(el, word) { const was = el.dataset.was ??= el.textContent; el.textContent = word; clearTimeout(el.timer); el.timer = setTimeout(() => { el.textContent = was; }, 1600); }
+
+/* ======== 7. Две страницы в одном файле: с решёткой открывается вопрос, без неё место, где его пишут ======== */
+
+const HERE = location.protocol === 'file:' ? 'https://chatzy.io/da' : location.origin + location.pathname;               // файл с диска тоже делает рабочие ссылки
+const OPEN = HERE.replace(/\/da\/?$/, '/vam'), MAKE = HERE.replace(/\/vam\/?$/, '/da');
+const note = fromCode(location.hash.slice(1));
+document.addEventListener('pointerdown', (e) => { const b = e.target.closest?.('.btn'); if (b) b.style.setProperty('--grow', 1 + 20 / b.offsetWidth); });
+document.addEventListener('touchstart', () => {}, { passive: true });                                                    // без этого Safari не показывает нажатие
+addEventListener('hashchange', () => location.reload());
+
+if (note) {
+  const page = $('#friend'); document.title = 'Вам вопрос'; page.hidden = false;
+  $('.who', page).textContent = note.who; $('.q', page).textContent = note.text[0]; $('.q', page).classList.toggle('long', note.text[0].length > 34);
+  $$('.own').forEach((a) => { a.href = MAKE; });
+  runaway(page, $('.yes', page), $('.no', page), (from) => open(from, note, touch ? 'Отправить ответ' : 'Скопировать ответ'));
+  last.onclick = () => send(`Да! ${note.text[0]}`, '', last.children[1]);
+} else if (location.hash.length > 1 || OPEN === HERE && OPEN !== MAKE) {                                                 // хвост после решётки потерялся: так бывает, когда в чате нажимают на картинку, а не на саму ссылку
+  const page = $('#friend'); page.hidden = false; $('.pair', page).hidden = true;
+  $('.who', page).textContent = 'Вопрос не открылся'; $('.q', page).textContent = 'Вернитесь в чат и нажмите на саму ссылку, а не на картинку'; $('.q', page).classList.add('long');
+  $('.own', page).textContent = 'Написать свой вопрос'; $('.own', page).href = MAKE;
+} else {
+  const page = $('#maker'), ask = $('.card.ask', page), after = $('.card.after', page), fields = [$('.q', ask), $('.title', after), $('.text', after)], who = $('.who', ask), sky = $('canvas', after), [link, go] = $('.send', page).children;
+  let kind = 0; page.hidden = false; $('.own', night).hidden = true;
+  const now = () => ({ kind, who: who.value.trim(), text: fields.map((f) => f.value.replace(/\s+/g, ' ').trim()) }), url = () => `${OPEN}#${toCode(now())}`;
+  const reset = runaway(ask, $('.yes', ask), $('.no', ask), (from) => open(from, now(), 'Назад'));
+  const show = () => {
+    for (const f of [who, ...fields]) { f.style.height = 'auto'; f.style.height = f.scrollHeight + 'px'; }                // поле растёт вместе с текстом
+    const [a, b] = url().replace(/^https?:\/\//, '').split('#'); link.children[0].textContent = a + '#'; link.children[1].textContent = b;
+    try { localStorage.setItem('note', toCode(now())); } catch {}
+  };
+  const pick = (k, text) => {
+    const was = READY[kind].text; kind = k;
+    fields.forEach((f, i) => { if (text || !f.value.trim() || f.value === was[i]) f.value = (text || READY[k].text)[i]; });     // свой текст остаётся, меняется только готовый
+    after.style.background = SKY[READY[k].sky].back; after.style.color = SKY[READY[k].sky].ink;
+    $$('.tile').forEach((t, i) => t.setAttribute('aria-checked', i === k)); show(); reset();
+  };
+  READY.forEach((r, k) => {
+    const t = document.createElement('button'), c = document.createElement('canvas'), s = document.createElement('span'); t.className = 'tile'; t.setAttribute('role', 'radio'); s.textContent = r.name; t.append(c, s); Object.assign(t.style, { background: SKY[r.sky].back, color: SKY[r.sky].ink });
+    t.onclick = () => pick(k); $('.tiles').append(t);
+  });
+  const tiles = () => $$('.tile canvas').forEach((c, k) => { const [g, w, h] = fresh(c); g.scale(.5, .5); SKY[READY[k].sky].draw(g, w * 2, h * 2, [3, 11.72, 3, 3][k] ?? 3); });
+  for (const f of [who, ...fields]) { f.addEventListener('input', show); f.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); f.blur(); } }); }
+  go.textContent = touch ? 'Отправить' : 'Скопировать ссылку';
+  go.onclick = () => send(touch ? 'Есть вопрос' : '', url(), go);
+  link.onclick = async () => { await copy(url()); said(link.children[0], 'Ссылка скопирована'); link.children[1].hidden = true; setTimeout(() => { link.children[1].hidden = false; show(); }, 1600); };
+  last.onclick = () => { close(); reset(); };
+  let saved = null; try { saved = fromCode(localStorage.getItem('note') || ''); } catch {}
+  if (saved) who.value = saved.who; pick(saved ? saved.kind : 0, saved?.text); tiles();
+  addEventListener('resize', () => { show(); tiles(); });
+  const start = performance.now();
+  (function frame(t) { if (night.hidden && !document.hidden) { const [c, w, h] = fresh(sky), r = after.getBoundingClientRect(), a = fields[1].getBoundingClientRect(), b = fields[2].getBoundingClientRect(); calm = { left: 24, right: w - 24, top: a.top - r.top, bottom: b.bottom - r.top }; SKY[READY[kind].sky].draw(c, w, h, still ? 7 : 7 + (t - start) / 1000); calm = null; } if (!still) requestAnimationFrame(frame); })(start);
+}
+</script>
+</body>
+</html>
